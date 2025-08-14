@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Painel de Atividade</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f0f0f0;
+        padding: 20px;
+    }
+    .painel {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        max-width: 900px;
+        margin: auto;
+    }
+    h2 {
+        text-align: center;
+    }
+    input, select, button, textarea {
+        width: 100%;
+        padding: 8px;
+        margin-top: 5px;
+        border-radius: 5px;
+        border: 1px solid #ccc;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+    }
+    th, td {
+        padding: 10px;
+        border: 1px solid #ccc;
+        text-align: center;
+    }
+    .verde {
+        background: #c8e6c9;
+        color: #256029;
+    }
+    .amarelo {
+        background: #fff9c4;
+        color: #827717;
+    }
+    .vermelho {
+        background: #ffcdd2;
+        color: #b71c1c;
+    }
+    .categoria-container {
+        display: flex;
+        gap: 10px;
+    }
+    .categoria-container input {
+        flex: 2;
+    }
+    .categoria-container button {
+        flex: 1;
+    }
+    button.acoes {
+        padding: 5px 8px;
+        margin: 0 2px;
+        border: none;
+        cursor: pointer;
+        border-radius: 5px;
+    }
+    .editar {
+        background: #ffeb3b;
+    }
+    .excluir {
+        background: #f44336;
+        color: white;
+    }
+</style>
+</head>
+<body>
+<div class="painel">
+    <h2>Painel de Atividade</h2>
+
+    <label>Nome:</label>
+    <input type="text" id="nome">
+
+    <label>Categoria:</label>
+    <select id="categoria"></select>
+
+    <div class="categoria-container">
+        <input type="text" id="novaCategoria" placeholder="Nova categoria">
+        <button onclick="adicionarCategoria()">Adicionar Categoria</button>
+    </div>
+
+    <label>Data da última vez online:</label>
+    <input type="date" id="ultimaData">
+
+    <label>Observação:</label>
+    <textarea id="observacao" rows="2" placeholder="Algo relevante..."></textarea>
+
+    <button onclick="adicionar()">Adicionar Pessoa</button>
+
+    <!-- NOVO: filtro -->
+    <label>Filtrar por categoria:</label>
+    <select id="filtroCategoria" onchange="filtrarCategoria()">
+        <option value="Todas">Todas</option>
+    </select>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Categoria</th>
+                <th>Última vez online</th>
+                <th>Status</th>
+                <th>Observação</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="lista"></tbody>
+    </table>
+</div>
+
+<script>
+const categoriaSelect = document.getElementById("categoria");
+let categorias = ["Funcionário", "Parceiro", "Cliente"];
+
+// Carregar categorias no select e no filtro
+function atualizarFiltroCategorias() {
+    const filtro = document.getElementById("filtroCategoria");
+    filtro.innerHTML = '<option value="Todas">Todas</option>';
+    categorias.forEach(cat => {
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = cat;
+        filtro.appendChild(opt);
+    });
+}
+
+categorias.forEach(cat => {
+    const opt = document.createElement("option");
+    opt.value = cat;
+    opt.textContent = cat;
+    categoriaSelect.appendChild(opt);
+});
+atualizarFiltroCategorias();
+
+// Carregar lista salva no LocalStorage
+function carregarLista() {
+    const listaSalva = JSON.parse(localStorage.getItem("pessoas")) || [];
+    listaSalva.forEach(pessoa => adicionarLinha(pessoa));
+    atualizarFiltroCategorias();
+}
+
+// Salvar lista no LocalStorage
+function salvarLista() {
+    const linhas = document.querySelectorAll("#lista tr");
+    const dados = [];
+    linhas.forEach(linha => {
+        const colunas = linha.querySelectorAll("td");
+        dados.push({
+            nome: colunas[0].textContent,
+            categoria: colunas[1].textContent,
+            ultimaData: colunas[2].textContent,
+            statusTexto: colunas[3].textContent,
+            statusClasse: colunas[3].className,
+            observacao: colunas[4].textContent
+        });
+    });
+    localStorage.setItem("pessoas", JSON.stringify(dados));
+}
+
+// Adicionar categoria
+function adicionarCategoria() {
+    const novaCat = document.getElementById("novaCategoria").value.trim();
+    if (!novaCat) {
+        alert("Digite um nome para uma nova categoria.");
+        return;
+    }
+    if (categorias.includes(novaCat)) {
+        alert("Essa categoria já existe.");
+        return;
+    }
+    categorias.push(novaCat);
+    const opt = document.createElement("option");
+    opt.value = novaCat;
+    opt.textContent = novaCat;
+    categoriaSelect.appendChild(opt);
+    atualizarFiltroCategorias();
+    document.getElementById("novaCategoria").value = "";
+}
+
+// Calcular status
+function calcularStatus(dataUltima) {
+    const hoje = new Date();
+    const ultima = new Date(dataUltima);
+    const dias = Math.floor((hoje - ultima) / (1000 * 60 * 60 * 24));
+    if (dias <= 7) return { texto: "✅ Permanece", classe: "verde" };
+    if (dias <= 14) return { texto: "⚠️ Ficar de olho", classe: "amarelo" };
+    return { texto: "❌ Remover", classe: "vermelho" };
+}
+
+// Adicionar pessoa
+function adicionar() {
+    const nome = document.getElementById("nome").value.trim();
+    const categoria = document.getElementById("categoria").value;
+    const ultimaData = document.getElementById("ultimaData").value;
+    const observacao = document.getElementById("observacao").value.trim();
+
+    if (!nome || !ultimaData) {
+        alert("Preencha pelo menos o nome e a data.");
+        return;
+    }
+
+    const status = calcularStatus(ultimaData);
+    adicionarLinha({
+        nome,
+        categoria,
+        ultimaData,
+        statusTexto: status.texto,
+        statusClasse: status.classe,
+        observacao: observacao || "-"
+    });
+
+    salvarLista();
+
+    document.getElementById("nome").value = "";
+    document.getElementById("ultimaData").value = "";
+    document.getElementById("observacao").value = "";
+}
+
+// Adicionar linha na tabela
+function adicionarLinha(pessoa) {
+    const tabela = document.getElementById("lista");
+    const linha = document.createElement("tr");
+    linha.innerHTML = `
+        <td>${pessoa.nome}</td>
+        <td>${pessoa.categoria}</td>
+        <td>${pessoa.ultimaData}</td>
+        <td class="${pessoa.statusClasse}">${pessoa.statusTexto}</td>
+        <td>${pessoa.observacao}</td>
+        <td>
+            <button class="acoes editar" onclick="editarPessoa(this)">✏️</button>
+            <button class="acoes excluir" onclick="excluirPessoa(this)">🗑️</button>
+        </td>
+    `;
+    tabela.appendChild(linha);
+}
+
+// Editar pessoa
+function editarPessoa(botao) {
+    const linha = botao.closest("tr");
+    const dados = linha.querySelectorAll("td");
+    document.getElementById("nome").value = dados[0].textContent;
+    document.getElementById("categoria").value = dados[1].textContent;
+    document.getElementById("ultimaData").value = dados[2].textContent;
+    document.getElementById("observacao").value = dados[4].textContent === "-" ? "" : dados[4].textContent;
+    linha.remove();
+    salvarLista();
+}
+
+// Excluir pessoa
+function excluirPessoa(botao) {
+    if (confirm("Tem certeza que deseja excluir esta pessoa?")) {
+        botao.closest("tr").remove();
+        salvarLista();
+    }
+}
+
+// NOVO: Filtrar por categoria
+function filtrarCategoria() {
+    const filtro = document.getElementById("filtroCategoria").value;
+    const linhas = document.querySelectorAll("#lista tr");
+    linhas.forEach(linha => {
+        const categoria = linha.querySelectorAll("td")[1].textContent;
+        linha.style.display = (filtro === "Todas" || categoria === filtro) ? "" : "none";
+    });
+}
+
+// Carregar dados ao abrir
+carregarLista();
+</script>
+</body>
+</html>
